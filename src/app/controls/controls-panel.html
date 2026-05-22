@@ -1,0 +1,63 @@
+<div
+  class="flex flex-col h-full min-h-0 text-white">
+  <!-- SEARCH -->
+  <div class="p-4 border-b border-slate-800">
+    <input type="text" placeholder="Buscar fractal..." class="w-full bg-slate-900  border border-slate-700 rounded-xl px-4 py-3 outline-none focus:border-cyan-500" />
+  </div>
+  <!-- SCROLLABLE CONTENT -->
+  <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 py-4 space-y-2">
+    <!-- CATEGORY -->
+    <div class="text-xs uppercase tracking-widest  text-slate-500 px-3 mb-2"> Fractales Complejos</div>
+    <!-- FRACTALS -->
+    <div *ngFor=" let fractal of fractals "(click)=" selectFractal(fractal.type)" class="group
+             p-4
+             rounded-2xl
+             cursor-pointer
+             transition-all
+             duration-200
+             border
+             hover:border-cyan-500
+             hover:bg-slate-800"
+      [class.bg-cyan-500/20]="selectedFractal=== fractal.type" [class.border-cyan-500]="selectedFractal=== fractal.type">
+
+      <div class="font-semibold text-lg"> {{ fractal.name }}</div>
+
+      <div class="text-sm text-slate-400 mt-1">Explorar fractal interactivo</div>
+    </div>
+    <!-- SPACER -->
+    <div class="h-10"></div>
+  </div>
+  <!-- FOOTER CONTROLS -->
+  <!-- INFO PANEL -->
+  <div class="border-t border-slate-800p-4 bg-slate-950 space-y-5">
+  <!-- ITERATIONS -->
+  <div>
+    <div class="flex justify-between mb-2">
+      <span class="text-sm text-slate-400">Iteraciones</span>
+      <span class="font-bold">{{currentState.maxIterations}}</span>
+    </div>
+    <input type="range" min="50" max="1500" [value]=" currentState.maxIterations "(input)="updateIterations($event)"class="w-full" />
+  </div>
+  <!-- ZOOM -->
+  <div class="flex justify-between">
+    <span class="text-slate-400">Zoom</span>
+    <span class="font-bold text-cyan-400">{{currentState.zoom | number:'1.2-2' }}</span>
+  </div>
+  <!-- COORDINATES -->
+  <div>
+    <div class="text-slate-400 mb-2">Coordenadas</div>
+    <div class="text-sm space-y-1">
+      <div>X:{{currentState.centerX| number:'1.4-4'}}</div>
+      <div>Y:{{currentState.centerY | number:'1.4-4' }}</div>
+    </div>
+  </div>
+  <!-- RENDER TIME -->
+  <div class="flex justify-between">
+    <span class="text-slate-400">Render </span>
+    <span class="font-bold text-green-400">{{currentState.renderTime| number:'1.0-0' }} ms
+    </span>
+  </div>
+  <!-- RESET BUTTON -->
+  <button class="w-full bg-cyan-500 hover:bg-cyan-400 transition-all rounded-2xl py-3 font-bold">Reset View</button>
+</div>
+</div>

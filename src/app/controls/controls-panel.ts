@@ -87,7 +87,10 @@ export class ControlsPanelComponent implements OnInit {
   updateIterations(event: Event): void {
     const value = Number((event.target as HTMLInputElement).value);
     this.fractalService.updateState({
-      maxIterations: value
+      maxIterations: Math.min(value,500)
     });
+  }
+  exportFractal(): void {
+    this.fractalService.requestExport();
   }
 }

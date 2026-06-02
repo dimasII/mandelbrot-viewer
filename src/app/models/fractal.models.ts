@@ -1,7 +1,10 @@
 export type FractalType =
   | 'mandelbrot'
   | 'julia'
-  | 'burning-ship';
+  | 'burning-ship'
+  | 'tricorn'
+  | 'phoenix'
+  | 'newton';
 
 export interface FractalState {
   fractalType: FractalType;

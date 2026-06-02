@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject,Subject } from 'rxjs';
 import { FractalState } from '../models/fractal.models';
 
 @Injectable({
@@ -17,9 +17,7 @@ export class FractalService {
     renderTime: 0
     };
 
-private fractalStateSubject = new BehaviorSubject<FractalState>(
-    this.initialState
-    );
+private fractalStateSubject = new BehaviorSubject<FractalState>(this.initialState);
   fractalState$ = this.fractalStateSubject.asObservable(); //aqui esta el observable que emite cambios de estado
   getState(): FractalState {
     return this.fractalStateSubject.value;
@@ -32,4 +30,12 @@ private fractalStateSubject = new BehaviorSubject<FractalState>(
       ...partialState
     });
   }
+
+  private exportSubject = new Subject<void>();
+  export$ = this.exportSubject.asObservable();
+  requestExport(): void {
+    this.exportSubject.next();
+  }
 }
+
+ 

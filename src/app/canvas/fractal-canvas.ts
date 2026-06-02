@@ -18,44 +18,59 @@ export class FractalCanvasComponent implements AfterViewInit {
   lastMouseX = 0;
   lastMouseY = 0;
   private fractalService = inject(FractalService);
-  private worker = new Worker(new URL( //crea un hilo paralelo
-        '../worker/fractal.worker',
-        import.meta.url
-      )
-    );
+  private worker = new Worker(new URL('../worker/fractal.worker',import.meta.url));//crea un hilo paralelo
   private ctx!: CanvasRenderingContext2D;
-  currentState!: FractalState;
+  currentState: FractalState = {
+    centerX: -0.5,
+    centerY: 0,
+    zoom: 1,
+    maxIterations: 200,
+    fractalType: 'mandelbrot',
+    juliaReal: -0.7,
+    juliaImaginary: 0.27015,
+    renderTime: 0
+  };
   isRendering = false;
   ngAfterViewInit(): void {
     const canvas = this.canvasRef.nativeElement;
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    const scale = 0.5;
+    canvas.width = window.innerWidth * scale;
+    canvas.height = window.innerHeight * scale;
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
     this.ctx = canvas.getContext('2d')!;
     
     this.listenToState();
     this.setupZoom();
     this.renderFractal();
     this.setupInteractions();
-
+    this.fractalService.export$.subscribe(() =>{
+      this.exportCanvas();
+    });
   }
+  
   listenToState(): void { //en aqui escucha a fractal.service.ts 
-    this.fractalService.fractalState$.subscribe(state => {
-      const shouldRender = state.zoom!== this.currentState?.zoom || 
-      state.centerX !== this.currentState?.centerX || 
-      state.centerY !== this.currentState?.centerY || 
-      state.maxIterations !== this.currentState?.maxIterations || 
-      state.fractalType !== this.currentState?.fractalType;
+    this.fractalService.fractalState$.pipe(throttleTime(30)).subscribe(state => {
+      const shouldRender =
+        state.zoom !== this.currentState.zoom ||
+        state.centerX !== this.currentState.centerX ||
+        state.centerY !== this.currentState.centerY ||
+        state.maxIterations !== this.currentState.maxIterations ||
+        state.fractalType !== this.currentState.fractalType;
       this.currentState = state;
-      if (shouldRender) { this.renderFractal();}
-      });
+      if (shouldRender) {
+        this.renderFractal();
+      }
+    });
   }
+
   setupZoom(): void {
     const canvas = this.canvasRef.nativeElement;
     fromEvent<WheelEvent>(
       canvas,
       'wheel'
     ).pipe(
-      throttleTime(16)
+      throttleTime(50)
     ).subscribe(event => {
       event.preventDefault();
       const zoomFactor = event.deltaY > 0 ? 0.9 : 1.1;
@@ -66,52 +81,38 @@ export class FractalCanvasComponent implements AfterViewInit {
   }
 
   setupInteractions(): void {
-  const canvas = this.canvasRef.nativeElement;
-  /*======================
-  STREAMS
-  ====================== */
-  const mouseDown$ = fromEvent<MouseEvent>(
-      canvas,
-      'mousedown'
+    const canvas = this.canvasRef.nativeElement;
+    /*======================
+    STREAMS
+    ====================== */
+    const mouseDown$ = fromEvent<MouseEvent>(canvas,'mousedown');
+    const mouseMove$ = fromEvent<MouseEvent>(window,'mousemove');
+    const mouseUp$ = fromEvent<MouseEvent>(window,'mouseup');
+    /*======================
+    DRAG
+    ======================*/
+    mouseDown$.pipe(switchMap(startEvent => {
+      this.isDragging = true;
+      this.lastMouseX = startEvent.clientX;
+      this.lastMouseY = startEvent.clientY;
+      return mouseMove$.pipe(throttleTime(16),map(moveEvent => {
+        const deltaX = moveEvent.clientX - this.lastMouseX;
+        const deltaY = moveEvent.clientY - this.lastMouseY;
+        this.lastMouseX = moveEvent.clientX;
+        this.lastMouseY = moveEvent.clientY;
+        return {
+          deltaX,
+          deltaY
+        };
+      }),
+      takeUntil(mouseUp$)
     );
-  const mouseMove$ = fromEvent<MouseEvent>(
-      window,
-      'mousemove'
-    );
-  const mouseUp$ =fromEvent<MouseEvent>(
-      window,
-      'mouseup'
-    );
-
-  /*======================
-  DRAG
-  ======================*/
-  mouseDown$.pipe(switchMap(startEvent => {
-        this.isDragging = true;
-        this.lastMouseX = startEvent.clientX;
-        this.lastMouseY = startEvent.clientY;
-        return mouseMove$.pipe(
-            throttleTime(16),
-            map(moveEvent => {
-              const deltaX = moveEvent.clientX - this.lastMouseX;
-              const deltaY = moveEvent.clientY - this.lastMouseY;
-              this.lastMouseX = moveEvent.clientX;
-              this.lastMouseY = moveEvent.clientY;
-              return {
-                deltaX,
-                deltaY
-              };
-            }),
-            takeUntil(mouseUp$)
-          );
-      })
+  })
     ).subscribe(({ deltaX, deltaY }) => {
       const zoomFactor = 4 / this.currentState.zoom;
       const movementScale = zoomFactor / canvas.width;
-      this.fractalService.updateState({
-        centerX:this.currentState.centerX - deltaX * movementScale,
-        centerY:this.currentState.centerY - deltaY * movementScale
-        });
+      this.currentState.centerX -= deltaX * movementScale;
+      this.currentState.centerY -= deltaY * movementScale;
     });
 
   /*======================
@@ -119,10 +120,17 @@ export class FractalCanvasComponent implements AfterViewInit {
   ======================*/
   mouseUp$.subscribe(() => {
     this.isDragging = false;
+    this,this.fractalService.updateState({
+      centerX: this.currentState.centerX,
+      centerY: this.currentState.centerY
     });
+  });
 }
 
   renderFractal(): void {
+    if(this.isRendering){
+      return;
+    }
     const startTime = performance.now();
     this.isRendering = true;
     const canvas = this.canvasRef.nativeElement;
@@ -139,31 +147,61 @@ export class FractalCanvasComponent implements AfterViewInit {
       juliaImaginary: this.currentState.juliaImaginary
     });
 
-
-
     this.worker.onmessage = ({
       data
     }) => {
       const response = data as FractalResponse;
+
       const pixels = new Uint8ClampedArray(
-          response.imageData
-        );
+      response.imageData
+      );
+
       const imageData = new ImageData(
-          pixels,
-          response.width,
-          response.height
-        );
+        pixels,
+        response.width,
+        response.height
+      );
+
+      this.isRendering = false;
+
       this.ctx.putImageData(
         imageData,
         0,
         0
       );
-      this.isRendering = false;
+
       const endTime = performance.now();
-      const renderTime = endTime - startTime;
+
       this.fractalService.updateState({
-        renderTime
+        renderTime: endTime - startTime
       });
+  
     };
+    this.worker.onerror = (error) => {
+        console.error(
+          'Error Worker',
+          error
+        );
+        this.isRendering = false;
+      };
+  }
+
+  getZoomPercentage(): number {
+    const percentage = Math.log10(this.currentState.zoom + 1) * 25;
+    return Math.min(percentage,100);
+  }
+
+  getMiniMapPositionX(): number {
+    return 50 + this.currentState.centerX * 10;
+  }
+  getMiniMapPositionY(): number {
+    return 50 + this.currentState.centerY * 10;
+  }
+  exportCanvas(): void {
+    const canvas = this.canvasRef.nativeElement;
+    const link = document.createElement('a');
+    link.download = `fractal-${Date.now()}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
   }
 }
